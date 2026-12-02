@@ -101,7 +101,7 @@ These secrets are generated automatically on first install and **preserved on ev
 
 - Database passwords (Couchbase, PostgreSQL)
 - Redis password
-- MinIO credentials
+- Object store keys
 - JWT signing keys
 - MFA and cookie encryption keys
 - Internal API keys
@@ -538,7 +538,7 @@ secrets:
 **How auto-generation works (manual mode only):**
 - On install: any required key not in `stringData` or `data` gets a random 32-character alphanumeric value (20 characters for `CLOUD_STORAGE_ACCESS_KEY`).
 - On upgrade: Helm looks up the existing in-cluster secret and reuses its current value — passwords are never rotated automatically.
-- **Caveat:** preservation relies on a live-cluster `lookup`, so it only works for a real `helm upgrade` against the cluster. `helm template`, `--dry-run`, or CI without cluster access cannot see the existing secret and will **regenerate** every auto-generated value in the rendered output (rotating DB/Redis/JWT/MinIO credentials). Don't pipe `helm template` output straight to `kubectl apply` for an existing release.
+- **Caveat:** preservation relies on a live-cluster `lookup`, so it only works for a real `helm upgrade` against the cluster. `helm template`, `--dry-run`, or CI without cluster access cannot see the existing secret and will **regenerate** every auto-generated value in the rendered output (rotating DB/Redis/JWT/object store credentials). Don't pipe `helm template` output straight to `kubectl apply` for an existing release.
 - This auto-generation/preservation applies to `manual` mode only — in `externalSecrets`/`csi` modes the chart does **not** generate secrets (see those sections).
 
 **Static username/database defaults (matching the `docker-compose.yml` reference deployment):**
@@ -554,8 +554,6 @@ secrets:
 | `PG_CORE_ADMIN_USER` | `core_admin` |
 | `PG_CORE_RO_USER` | `core_ro` |
 | `PG_CORE_RW_USER` | `core_rw` |
-| `MINIO_ROOT_USER` | `admin` |
-| `MINIO_LOCAL_USER` | `localadmin` |
 
 Any of these can be overridden by adding the key to `stringData`.
 

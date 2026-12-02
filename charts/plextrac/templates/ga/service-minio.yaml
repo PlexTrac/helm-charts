@@ -13,8 +13,5 @@ spec:
   - name: minio-9000
     port: 9000
     targetPort: minio-9000
-  - name: minio-9001
-    port: 9001
-    targetPort: minio-9001
   selector:
     app: objectstore
