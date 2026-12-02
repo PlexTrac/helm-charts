@@ -46,11 +46,10 @@ Read through this checklist before touching any `helm` command. Installing the c
 | plextracdb (Couchbase) | StatefulSet | 1 |
 | redis | StatefulSet | 1 |
 | postgres | Deployment | 1 |
-| minio | Deployment | 1 |
+| objectstore | Deployment | 1 |
 | migrations-and-etl | Job (release resource) | — |
-| bootstrap-minio | Job (post-install hook) | — |
 
-> `datalake-maintainer` ships **disabled** (0 replicas) by default — seeing it with no pods is expected and does not block startup. `migrations-and-etl` runs as a normal Job during install (its name includes the release revision, e.g. `migrations-and-etl-1`) and migrates the database before the API reports healthy. `bootstrap-minio` is a Helm **post-install/post-upgrade hook**, so it appears only *after* the main workloads are running. See [Phase 4](#phase-4--install).
+> `datalake-maintainer` ships **disabled** (0 replicas) by default — seeing it with no pods is expected and does not block startup. `migrations-and-etl` runs as a normal Job during install (its name includes the release revision, e.g. `migrations-and-etl-1`) and migrates the database before the API reports healthy. See [Phase 4](#phase-4--install).
 
 **Optional components** — all **disabled by default**; deployed only when you enable them in your values file (1 replica each unless noted):
 
@@ -429,7 +428,7 @@ helm upgrade --install plextrac ./charts/plextrac \
 kubectl -n plextrac get pods -w
 ```
 
-**Startup order:** the core data services come up first (`plextracdb` → `postgres` → `redis` → `minio`). The `migrations-and-etl` Job runs as a normal release resource alongside them — it waits for Postgres, then migrates the database. `plextracapi` starts in parallel but uses a **startup probe**, so it is not marked Ready (and is not restarted) until the migration has completed and `/api/v2/health/full` passes. `bootstrap-minio` is a Helm **post-install hook**, so it runs after the main workloads are Ready.
+**Startup order:** the core data services come up first (`plextracdb` → `postgres` → `redis` → `objectstore`). The `migrations-and-etl` Job runs as a normal release resource alongside them — it waits for Postgres, then migrates the database. `plextracapi` starts in parallel but uses a **startup probe**, so it is not marked Ready (and is not restarted) until the migration has completed and `/api/v2/health/full` passes.
 
 > **If `--wait` does not complete:** check the migration Job and the pods. On a fresh install the API cannot become Ready until `migrations-and-etl` finishes, so a failed or stuck migration keeps the install waiting:
 > ```bash
@@ -1028,7 +1027,6 @@ helm upgrade --install plextrac ./charts/plextrac \
 **What happens during upgrade:**
 - Deployments and StatefulSets with changed specs are updated with rolling-update strategy
 - `migrations-and-etl` runs again as a fresh Job each upgrade — its name includes the release revision (e.g. `migrations-and-etl-2`), so migrations re-run before the new API pods report healthy and Helm prunes the previous revision's Job
-- `bootstrap-minio` (a post-install hook) is deleted and recreated each release (required because `Job.spec.template` is immutable)
 - Secrets in manual mode are preserved — the chart looks up existing values and reuses them for any key not explicitly set in `stringData`
 
 **Preview changes before applying:**
@@ -1085,7 +1083,7 @@ kubectl -n plextrac get pods
 kubectl -n plextrac describe pod <not-ready-pod>
 ```
 
-Common causes: the migration Job is failing (database not reachable or wrong secrets — the API stays not Ready until it succeeds), an image that cannot be pulled (see the next entry), or a data service (`plextracdb`, `postgres`, `redis`) that is not Ready. `bootstrap-minio` is a post-install hook and only runs once the main workloads are Ready.
+Common causes: the migration Job is failing (database not reachable or wrong secrets — the API stays not Ready until it succeeds), an image that cannot be pulled (see the next entry), or a data service (`plextracdb`, `postgres`, `redis`) that is not Ready.
 
 ### `ImagePullBackOff` / `ErrImagePull`
 
