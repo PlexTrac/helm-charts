@@ -23,7 +23,7 @@ directory independently:
 | Uploads | `/opt/plextrac/backups/uploads/*.tar.gz` | `plextracapi` PVC |
 
 **Not migrated:**
-- **MinIO** is transit-only. Its contents are temporary and idempotent; no persistent files live there and no backup process captures it.
+- **The object store** (Service `minio`) is transit-only. Its contents are temporary and idempotent; no persistent files live there and no backup process captures it.
 - **Keycloak / Synqly** are not part of the docker-compose stack; set them up on k3s separately if you use them.
 
 ## Scripts
