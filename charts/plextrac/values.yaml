@@ -50,6 +50,8 @@ global:
     className: istio
     # Service type of the gateway proxy. LoadBalancer takes ports 80/443 (on K3s, the node IP via
     # ServiceLB). ClusterIP keeps the gateway unexposed while ingress-nginx still serves traffic.
+    # With the Ingresses off, ClusterIP and a Let's Encrypt certManager.issuer fail to render:
+    # nothing outside the cluster could reach the gateway to answer Let's Encrypt's challenges.
     serviceType: LoadBalancer
 
 storage:

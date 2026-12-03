@@ -46,8 +46,17 @@ true
 {{- end -}}
 {{- end -}}
 
-{{/* ACME HTTP-01 solver for the chart-managed Issuers. Call with the root context. */}}
+{{/*
+ACME HTTP-01 solver for the chart-managed Let's Encrypt Issuers. Call with the root context.
+A ClusterIP gateway with the Ingresses off has nothing that answers port 80 from outside the
+cluster, so challenges could never complete and the certificate would stay pending: fail instead.
+Behind a proxy of your own, leave certManager.issuer empty and use certManagerClusterIssuer.
+*/}}
 {{- define "plextrac.acmeHTTP01Solver" -}}
+{{- $gw := .Values.global.gateway | default dict -}}
+{{- if and $gw.enabled (not .Values.global.ingress.enabled) (eq ($gw.serviceType | default "LoadBalancer") "ClusterIP") -}}
+{{- fail "global.gateway.serviceType is ClusterIP and global.ingress.enabled is false, so nothing outside the cluster can reach port 80 and Let's Encrypt HTTP-01 challenges would never complete. Use LoadBalancer or NodePort, keep the Ingresses on while migrating, or leave certManager.issuer empty and use certManagerClusterIssuer or your own TLS Secret." -}}
+{{- end -}}
 {{- if include "plextrac.gatewayServesHTTP" . -}}
 - http01:
     gatewayHTTPRoute:
