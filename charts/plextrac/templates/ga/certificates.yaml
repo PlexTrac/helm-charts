@@ -7,7 +7,9 @@ listener without a hostname.
 The names differ from the Secret names on purpose: the Certificates cert-manager created from the
 Ingress annotations are named after the Secrets, and Helm refuses to take over an object it did
 not create. Those are deleted with their Ingress; the Secrets are kept and keep serving until
-these Certificates have renewed them.
+these Certificates have renewed them. The exception is cert-manager's --enable-certificate-owner-ref,
+which makes each Secret belong to its Certificate, so it can be deleted too: the migration runbook
+detaches the Secrets first.
 */ -}}
 {{- if and .Values.global.gateway.enabled (not .Values.global.ingress.enabled) }}
 {{- $cm := .Values.global.ingress.certManager | default dict -}}

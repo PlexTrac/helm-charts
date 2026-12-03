@@ -108,7 +108,16 @@ helm upgrade plextrac ./charts/plextrac -n plextrac -f my-values.yaml --wait --t
 
 ## Phase 3: Clean up
 
-1. Turn the Ingresses off in `my-values.yaml` and upgrade:
+1. If you use cert-manager, check whether it owns the TLS Secrets:
+
+   ```bash
+   kubectl -n plextrac get secret --field-selector type=kubernetes.io/tls -o json \
+     | jq -r '.items[].metadata.ownerReferences[]? | select(.kind == "Certificate") | .name'
+   ```
+
+   This prints nothing unless cert-manager runs with `--enable-certificate-owner-ref`, which is off by default. If it prints Certificate names, the upgrade in step 2 can delete the Secrets along with the Ingresses: make the change to `my-values.yaml` in step 2, then upgrade as shown in [If cert-manager owns the TLS Secrets](#if-cert-manager-owns-the-tls-secrets) instead.
+
+2. Turn the Ingresses off in `my-values.yaml` and upgrade:
 
    ```yaml
    global:
@@ -122,25 +131,47 @@ helm upgrade plextrac ./charts/plextrac -n plextrac -f my-values.yaml --wait --t
    helm upgrade plextrac ./charts/plextrac -n plextrac -f my-values.yaml --wait --timeout 15m
    ```
 
-   With cert-manager, the chart now creates the Certificates itself (`internal-tls-cert`, `keycloak-tls-cert`) instead of the Ingress annotations. They report `READY False` (`IncorrectCertificate`) for about 3 minutes, then cert-manager issues each certificate once more and they turn `True`. The current certificates keep serving in the meantime.
+   With cert-manager, the chart now creates the Certificates itself (`internal-tls-cert`, `keycloak-tls-cert`) instead of the Ingress annotations. They report `READY False` (`IncorrectCertificate`) for up to 3 minutes, then cert-manager issues each certificate once more and they turn `True`. The current certificates keep serving in the meantime.
 
    ```bash
    kubectl -n plextrac get certificate
    ```
 
-2. Remove ingress-nginx:
+3. Remove ingress-nginx:
 
    ```bash
    helm uninstall ingress-nginx -n ingress-nginx
    kubectl delete namespace ingress-nginx
    ```
 
-To return to ingress-nginx after this, reinstall it unexposed, set `global.ingress.enabled: true` and upgrade the chart, then roll back as in Phase 2. Reinstall it with a ClusterIP Service: as a LoadBalancer it waits for ports the gateway holds, `--wait` times out before its admission webhook is set up, and the chart upgrade then fails.
+To return to ingress-nginx after this, reinstall it unexposed, set `global.ingress.enabled: true` and upgrade the chart, then roll back as in Phase 2. Reinstall it with a ClusterIP Service: as a LoadBalancer it waits for ports the gateway holds, `--wait` times out before its admission webhook is set up, and the chart upgrade then fails. If the check in step 1 prints names, do that chart upgrade as shown in [If cert-manager owns the TLS Secrets](#if-cert-manager-owns-the-tls-secrets).
 
 ```bash
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace \
   --version 4.15.1 --set controller.service.type=ClusterIP --wait
 ```
+
+### If cert-manager owns the TLS Secrets
+
+With `--enable-certificate-owner-ref` (the cert-manager chart's `enableCertificateOwnerRef`), each Secret is deleted with the Certificate that owns it, and switching between the Ingresses and the gateway replaces those Certificates. cert-manager usually hands each Secret to the new Certificate before Kubernetes deletes the old one, but that is a race, and it loses whenever cert-manager isn't running at that moment. Stop cert-manager so that nothing recreates the old Certificates, then delete them with `--cascade=orphan`, which keeps their Secrets. That also leaves their CertificateRequests behind, which would block a later Certificate of the same name, so delete those too. Then upgrade and start cert-manager again:
+
+```bash
+CM_REPLICAS=$(kubectl -n cert-manager get deployment cert-manager -o jsonpath='{.spec.replicas}')
+kubectl -n cert-manager scale deployment cert-manager --replicas=0
+kubectl -n cert-manager wait --for=delete pod -l app.kubernetes.io/component=controller --timeout=2m
+kubectl -n plextrac get secret --field-selector type=kubernetes.io/tls -o json \
+  | jq -r '.items[].metadata.ownerReferences[]? | select(.kind == "Certificate") | .name' \
+  | xargs -r kubectl -n plextrac delete certificate --cascade=orphan
+kubectl -n plextrac get certificaterequest -o json \
+  | jq -r '.items[] | select((.metadata.ownerReferences // []) | length == 0) | .metadata.name' \
+  | xargs -r kubectl -n plextrac delete certificaterequest
+helm upgrade plextrac ./charts/plextrac -n plextrac -f my-values.yaml --wait --timeout 15m
+kubectl -n cert-manager scale deployment cert-manager --replicas="$CM_REPLICAS"
+```
+
+The new Certificates then take over the Secrets as in step 2, and own them from then on.
+
+If you don't need the option, you can turn it off instead: once cert-manager restarts without it, it removes its owner references, and the check prints nothing.
 
 ## What behaves differently
 
