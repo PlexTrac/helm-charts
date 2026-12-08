@@ -2,6 +2,8 @@
 
 > For a server without internet access, use the [K3s air-gapped installation guide](PlexTrac_K3s_AirGapped_Installation_Guide.md) instead.
 
+**Note: Please ensure all hardening measures for the supported operating system are disabled prior to installation of Plextrac as the hardened images could represent trouble with container and/or pods starting correctly. Once the installation has been completed all hardening measures can then be enabled.
+
 ## Prerequisites
 
 Update your system packages:
