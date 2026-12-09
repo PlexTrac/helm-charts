@@ -3,6 +3,7 @@
 > For a server without internet access, use the [K3s air-gapped installation guide](PlexTrac_K3s_AirGapped_Installation_Guide.md) instead.
 
 > Already running PlexTrac with ingress-nginx? Move it to Gateway API with the [migration runbook](runbooks/ingress-nginx_to_gateway-api.md).
+**Note: Please ensure all hardening measures for the supported operating system are disabled prior to installation of Plextrac as the hardened images could represent trouble with container and/or pods starting correctly. Once the installation has been completed all hardening measures can then be enabled.
 
 ## Prerequisites
 
