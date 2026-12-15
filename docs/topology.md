@@ -6,12 +6,12 @@ What the Helm chart runs, how traffic reaches it, and every container registry a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/plextrac-topology-dark.png">
-  <img alt="PlexTrac Helm topology. Browser traffic enters the ingress-nginx controller, which routes by path to plextracnginx, plextracapi, ckeditor-backend and mcp, and by host to keycloak. Application pods and background workers reach Couchbase, Postgres, Redis and MinIO through in-cluster Services." src="images/plextrac-topology-light.png">
+  <img alt="PlexTrac Helm topology. Browser traffic enters the ingress-nginx controller, which routes by path to plextracnginx, plextracapi, ckeditor-backend and mcp, and by host to keycloak. Application pods and background workers reach Couchbase, Postgres, Redis and the object store through in-cluster Services." src="images/plextrac-topology-light.png">
 </picture>
 
 **Key:** solid teal line = ingress route (path or host) · solid box = always deployed · dashed amber box = optional, off by default (flag shown in the box)
 
-Everything outside the ingress path is internal. The browser only ever talks to ingress-nginx, which sends `/` to the web UI, `/api/` and `/graphql` straight to plextracapi, `/ws-v2` to CKEditor, and `/cloud/uploads/` to MinIO. The API, CKEditor and the workers reach the data stores by Service name (`plextracdb`, `postgres`, `redis`, `minio`). Replica counts are chart defaults.
+Everything outside the ingress path is internal. The browser only ever talks to ingress-nginx, which sends `/` to the web UI, `/api/` and `/graphql` straight to plextracapi, `/ws-v2` to CKEditor, and `/cloud/uploads/` to the object store. The API, CKEditor and the workers reach the data stores by Service name (`plextracdb`, `postgres`, `redis`, and `minio` for the object store). Replica counts are chart defaults.
 
 ## Registries the cluster pulls from
 
@@ -21,7 +21,7 @@ Split into what the PlexTrac chart itself needs and what the cluster prerequisit
 
 | Registry | Images | When | Pull credentials |
 |---|---|---|---|
-| `docker.io` | `plextrac/plextracapi` (API, workers, jobs)<br>`plextrac/plextracnginx`<br>`plextrac/plextracdb`<br>`plextrac/plextracpostgres`<br>`plextrac/minio`, `plextrac/plextrac-minio-bootstrap` | required | **PlexTrac-issued Docker Hub login**<br>`internal-registry-creds` |
+| `docker.io` | `plextrac/plextracapi` (API, workers, jobs)<br>`plextrac/plextracnginx`<br>`plextrac/plextracdb`<br>`plextrac/plextracpostgres`<br>`plextrac/plextrac-objectstore` | required | **PlexTrac-issued Docker Hub login**<br>`internal-registry-creds` |
 | `docker.io` | `redis:8.4.0-alpine` (official image) | required | Public |
 | `docker.cke-cs.com` | `cs` (CKEditor collaboration server) | required | **CKEditor login**<br>`ckeditor-registry-creds` |
 | `docker.io` | `plextrac/plextrac-keycloak` | `keycloak.enabled` | Same Docker Hub login |

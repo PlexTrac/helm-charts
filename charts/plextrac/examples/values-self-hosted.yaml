@@ -70,11 +70,8 @@ images:
   redisExporter:
     repository: oliver006/redis_exporter
     tag: latest
-  minio:
-    repository: plextrac/minio
-    tag: latest
-  minioBootstrap:
-    repository: plextrac/plextrac-minio-bootstrap
+  objectstore:
+    repository: plextrac/plextrac-objectstore
     tag: stable
   synqly:
     repository: plextrac/plextrac-synqly-embedded

@@ -48,12 +48,9 @@ images:
   redisExporter:
     repository: oliver006/redis_exporter
     tag: latest
-  minioBootstrap:
-    repository: plextrac/plextrac-minio-bootstrap
+  objectstore:
+    repository: plextrac/plextrac-objectstore
     tag: stable
-  minio:
-    repository: plextrac/minio
-    tag: latest
 
 # Extra non-secret env vars injected into the env-config ConfigMap (see the chart's values.yaml).
 # extraEnv:

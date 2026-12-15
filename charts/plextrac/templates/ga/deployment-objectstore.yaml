@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: objectstore
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/instance: objectstore
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: objectstore
+    app.kubernetes.io/part-of: plextrac
+  name: objectstore
+  namespace: {{ include "plextrac.namespace" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: objectstore
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        linkerd.io/inject: enabled
+      labels:
+        app: objectstore
+        app.kubernetes.io/component: storage
+        app.kubernetes.io/instance: objectstore
+        app.kubernetes.io/managed-by: {{ .Release.Service }}
+        app.kubernetes.io/name: objectstore
+        app.kubernetes.io/part-of: plextrac
+        serviceName: objectstore
+    spec:
+      {{- include "plextrac.imagePullSecrets" . | nindent 6 }}
+      containers:
+      # The image creates the bucket, its expiry and a bucket-scoped identity at start,
+      # and refuses to start without the keys.
+      - env:
+        - name: CLOUD_STORAGE_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              key: CLOUD_STORAGE_ACCESS_KEY
+              name: application-secrets
+        - name: CLOUD_STORAGE_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: CLOUD_STORAGE_SECRET_KEY
+              name: application-secrets
+        - name: UPSTREAM_CLOUD_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              key: UPSTREAM_CLOUD_BUCKET
+              name: env-config
+        image: {{ include "plextrac.image" (dict "image" .Values.images.objectstore "root" $) }}
+        {{- with include "plextrac.imagePullPolicy" (dict "root" $) }}
+        imagePullPolicy: {{ . }}
+        {{- end }}
+        name: objectstore
+        ports:
+        # Service minio selects the target port by this name.
+        - containerPort: 9000
+          name: minio-9000
+        # Ready only when the bucket exists and the store can take a write. After a restart
+        # with data that takes approx. 35 s, so the startup probe allows 5 minutes.
+        startupProbe:
+          exec:
+            command:
+            - /usr/local/bin/objectstore-ready.sh
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          exec:
+            command:
+            - /usr/local/bin/objectstore-ready.sh
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: minio-9000
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 3
+        resources:
+          {{- toYaml .Values.resources.objectstore | nindent 10 }}
+        volumeMounts:
+        - mountPath: /data
+          name: objectstore-data
+      restartPolicy: Always
+      volumes:
+      - name: objectstore-data
+        persistentVolumeClaim:
+          claimName: objectstore-pvc

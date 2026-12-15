@@ -226,8 +226,7 @@
         "ckeditor",
         "postgres",
         "redis",
-        "minioBootstrap",
-        "minio"
+        "objectstore"
       ],
       "additionalProperties": {
         "type": "object",
