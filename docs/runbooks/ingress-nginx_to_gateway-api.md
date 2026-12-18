@@ -70,6 +70,7 @@ Nothing here changes what users reach.
    kubectl -n plextrac get gateway plextrac    # PROGRAMMED True
    kubectl -n plextrac get httproute           # one route per Ingress
    kubectl -n plextrac port-forward svc/plextrac-istio 8443:443 &
+   sleep 2
    curl -k --resolve plextrac.mycompany.com:8443:127.0.0.1 https://plextrac.mycompany.com:8443/api/v2/health/full
    kill %1
    ```

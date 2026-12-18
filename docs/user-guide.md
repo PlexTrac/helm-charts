@@ -517,6 +517,7 @@ Confirm the app is healthy **from inside the cluster** first (independent of DNS
 ```bash
 # In-cluster — isolates app health from ingress/DNS/TLS
 kubectl -n plextrac port-forward deploy/plextracapi 4350:4350 &
+sleep 2
 curl -s http://localhost:4350/api/v2/health/full; kill %1
 
 # Public endpoint — requires DNS to resolve and TLS to be valid
