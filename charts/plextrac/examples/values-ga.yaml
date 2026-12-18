@@ -50,7 +50,7 @@ images:
     tag: latest
   objectstore:
     repository: plextrac/plextrac-objectstore
-    tag: stable
+    tag: "4.56"
 
 # Extra non-secret env vars injected into the env-config ConfigMap (see the chart's values.yaml).
 # extraEnv:
