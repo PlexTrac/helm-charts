@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 ## Script: k3s_backup.sh
-## Version: 2026-07-06
+## Version: 2026-12-18
 ## Description:  Backup a k3s cluster to a tarball compatible with docker compose backup process.
 ## Usage: ./k3s_backup.sh [options]
 
@@ -114,18 +114,25 @@ find_container() {
   fi
 }
 
+# The image tag is not the version: tags like "stable" or "3.3" float. Ask the running
+# API instead; /api/v2/health/full reports the version from the image's build metadata
+# and needs no authentication. A missing version only affects the file names, so warn
+# and carry on with "unknown" rather than failing the backup.
 get_plextrac_version() {
-  local PLEXTRAC_VERSION
-  local PLEXTRAC_CONTAINER
+  local pod
+  local version=""
 
-  PLEXTRAC_CONTAINER=$(find_container "plextracapi" "plextrac")
-  if PLEXTRAC_VERSION=$(kubectl -n plextrac get po $PLEXTRAC_CONTAINER -o 'jsonpath={.spec.containers[?(@.name=="plextracapi")].image}' | awk -Fbackend: '{ print $2 }'); then
-    echo "$PLEXTRAC_VERSION"
-    return 0
-  else
-    error "Failed to get version of plextracapi deployment"
-    exit 1
+  if pod=$(find_container "plextracapi" "plextrac"); then
+    version=$(kubectl -n plextrac exec "$pod" -c plextracapi -- \
+        curl -sS --max-time 10 http://127.0.0.1:4350/api/v2/health/full \
+      | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p') || true
   fi
+
+  if [[ -z "$version" ]]; then
+    error "Could not read the PlexTrac version from the plextracapi pod; backup files will be named with version 'unknown'"
+    version="unknown"
+  fi
+  echo "$version"
 }
 
 backup_couchbase() {
