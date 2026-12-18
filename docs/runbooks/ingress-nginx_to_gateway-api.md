@@ -109,11 +109,11 @@ helm upgrade plextrac ./charts/plextrac -n plextrac -f my-values.yaml --wait --t
 
 ## Phase 3: Clean up
 
-1. If you use cert-manager, check whether it owns the TLS Secrets:
+1. If you use cert-manager, check whether it owns the chart's TLS Secrets. `internal-tls` and `keycloak-tls` are the defaults of `global.ingress.tlsSecretName` and `keycloak.tlsSecretName`; use your names if you set those:
 
    ```bash
-   kubectl -n plextrac get secret --field-selector type=kubernetes.io/tls -o json \
-     | jq -r '.items[].metadata.ownerReferences[]? | select(.kind == "Certificate") | .name'
+   kubectl -n plextrac get secret internal-tls keycloak-tls --ignore-not-found -o json \
+     | jq -r '(.items // [.])[] | .metadata.ownerReferences[]? | select(.kind == "Certificate") | .name'
    ```
 
    This prints nothing unless cert-manager runs with `--enable-certificate-owner-ref`, which is off by default. If it prints Certificate names, the upgrade in step 2 can delete the Secrets along with the Ingresses: make the change to `my-values.yaml` in step 2, then upgrade as shown in [If cert-manager owns the TLS Secrets](#if-cert-manager-owns-the-tls-secrets) instead.
@@ -154,18 +154,20 @@ helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-ngin
 
 ### If cert-manager owns the TLS Secrets
 
-With `--enable-certificate-owner-ref` (the cert-manager chart's `enableCertificateOwnerRef`), each Secret is deleted with the Certificate that owns it, and switching between the Ingresses and the gateway replaces those Certificates. cert-manager usually hands each Secret to the new Certificate before Kubernetes deletes the old one, but that is a race, and it loses whenever cert-manager isn't running at that moment. Stop cert-manager so that nothing recreates the old Certificates, then delete them with `--cascade=orphan`, which keeps their Secrets. That also leaves their CertificateRequests behind, which would block a later Certificate of the same name, so delete those too. Then upgrade and start cert-manager again:
+With `--enable-certificate-owner-ref` (the cert-manager chart's `enableCertificateOwnerRef`), each Secret is deleted with the Certificate that owns it, and switching between the Ingresses and the gateway replaces those Certificates. cert-manager usually hands each Secret to the new Certificate before Kubernetes deletes the old one, but that is a race, and it loses whenever cert-manager isn't running at that moment. Stop cert-manager so that nothing recreates the old Certificates. Then, for each of the chart's TLS Secrets (named as in step 1), delete the CertificateRequests of the Certificate that owns it, which would otherwise block a later Certificate of the same name, and delete that Certificate with `--cascade=orphan`, which keeps the Secret. Other cert-manager resources in the namespace are left alone. Then upgrade and start cert-manager again:
 
 ```bash
 CM_REPLICAS=$(kubectl -n cert-manager get deployment cert-manager -o jsonpath='{.spec.replicas}')
 kubectl -n cert-manager scale deployment cert-manager --replicas=0
 kubectl -n cert-manager wait --for=delete pod -l app.kubernetes.io/component=controller --timeout=2m
-kubectl -n plextrac get secret --field-selector type=kubernetes.io/tls -o json \
-  | jq -r '.items[].metadata.ownerReferences[]? | select(.kind == "Certificate") | .name' \
-  | xargs -r kubectl -n plextrac delete certificate --cascade=orphan
-kubectl -n plextrac get certificaterequest -o json \
-  | jq -r '.items[] | select((.metadata.ownerReferences // []) | length == 0) | .metadata.name' \
-  | xargs -r kubectl -n plextrac delete certificaterequest
+kubectl -n plextrac get secret internal-tls keycloak-tls --ignore-not-found -o json \
+  | jq -r '(.items // [.])[] | .metadata.ownerReferences[]? | select(.kind == "Certificate") | "\(.name) \(.uid)"' \
+  | while read -r cert cert_uid; do
+      kubectl -n plextrac get certificaterequest -o json \
+        | jq -r --arg uid "$cert_uid" '.items[] | select(any(.metadata.ownerReferences[]?; .uid == $uid)) | .metadata.name' \
+        | xargs -r kubectl -n plextrac delete certificaterequest
+      kubectl -n plextrac delete certificate "$cert" --cascade=orphan
+    done
 helm upgrade plextrac ./charts/plextrac -n plextrac -f my-values.yaml --wait --timeout 15m
 kubectl -n cert-manager scale deployment cert-manager --replicas="$CM_REPLICAS"
 ```
