@@ -489,13 +489,15 @@ On first start K3s imports all three archives before it reports ready, so the in
 several minutes. To follow it, run `sudo journalctl -u k3s -f` in a second terminal; K3s logs
 `Imported N images from ...` for each archive.
 
-Confirm the node is Ready and every bundled image is on it:
+Confirm the node is Ready and every bundled image is on it. This guide runs `k3s` under `sudo`
+by its full path: RHEL's sudo replaces `PATH` with `secure_path` from `/etc/sudoers`, which
+leaves out `/usr/local/bin`, so a plain `sudo k3s` fails with `command not found`.
 
 ```bash
-sudo k3s kubectl get nodes
+sudo /usr/local/bin/k3s kubectl get nodes
 
 cat images-plextrac.txt images-istio.txt | while read -r image; do
-  if sudo k3s crictl inspecti "$image" >/dev/null 2>&1 </dev/null; then
+  if sudo /usr/local/bin/k3s crictl inspecti "$image" >/dev/null 2>&1 </dev/null; then
     echo "ok       $image"
   else
     echo "MISSING  $image"
@@ -962,7 +964,7 @@ policy and image it uses, and whether that image is on the node. For istiod, use
 ```bash
 kubectl -n plextrac describe pod <pod> | grep -A10 Events
 kubectl -n plextrac get pod <pod> -o jsonpath='{range .spec.initContainers[*]}{.image}{"\t"}{.imagePullPolicy}{"\n"}{end}{range .spec.containers[*]}{.image}{"\t"}{.imagePullPolicy}{"\n"}{end}'
-sudo k3s crictl inspecti <image>   # from your admin account
+sudo /usr/local/bin/k3s crictl inspecti <image>   # from your admin account
 ```
 
 - **The policy is `Always`:** the chart is older than 2.29.0, or `global.image.pullPolicy` is not
@@ -1011,7 +1013,7 @@ If step 2.4 prints `MISSING` for most images, or pods crash right after the inst
 image IDs on the node:
 
 ```bash
-sudo k3s crictl images   # from your admin account
+sudo /usr/local/bin/k3s crictl images   # from your admin account
 ```
 
 When several PlexTrac images share one `IMAGE ID`, the archive was saved without `-m` and holds a
@@ -1049,7 +1051,7 @@ account, turn the option off, reset the labels on the volumes, and restart the P
 sudo sed -i 's/^selinux: true.*/selinux: false/' /etc/rancher/k3s/config.yaml
 sudo systemctl restart k3s
 sudo restorecon -RF /var/lib/rancher/k3s/storage
-sudo k3s kubectl -n plextrac rollout restart deployment
+sudo /usr/local/bin/k3s kubectl -n plextrac rollout restart deployment
 ```
 
 `restorecon` needs `-F` here: without it, the per-pod categories stay on the files. If you added
