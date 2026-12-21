@@ -71,6 +71,8 @@ install Istio in step 2.6.
 - At least 4 vCPU, 16 GiB RAM, and 100 GiB disk (see
   [user guide Step 1.1](user-guide.md#step-11--provision-a-kubernetes-cluster)), plus room under
   `/var/lib/rancher` for the image archives and the unpacked images.
+- `/var/lib/rancher` on a filesystem mounted without `noexec`, because K3s runs its own binaries
+  from there. If your baseline mounts `/var` with `noexec`, see **Mount options** in step 2.2.
 - `container-selinux`, `selinux-policy-base`, and `policycoreutils` installed, or available from
   your internal RHEL repository or install media.
 - A hostname in your internal DNS that you can point at the server, and a TLS certificate and
@@ -390,6 +392,34 @@ that containerd SELinux support is disabled; that is expected.
 > The docker-compose air-gapped procedure ran `setenforce 0`. K3s does not need that. If your
 > site runs permissive anyway, also set `SELINUX=permissive` in `/etc/selinux/config`:
 > `setenforce 0` on its own does not survive a reboot.
+
+**Mount options.** K3s unpacks its binaries (K3s itself, containerd, runc, and the CNI plugins)
+into `/var/lib/rancher/k3s/data` and runs them from there, so `/var/lib/rancher` must not be on
+a filesystem mounted with `noexec`:
+
+```bash
+sudo mkdir -p /var/lib/rancher
+findmnt -T /var/lib/rancher -o TARGET,OPTIONS
+```
+
+If `OPTIONS` includes `noexec`, for example because your baseline mounts all of `/var` that way,
+lift it for `/var/lib/rancher` alone with a bind mount. Check with whoever owns your baseline
+first. Add this line to `/etc/fstab`, keeping `nosuid` and `nodev` only if `findmnt` listed them:
+
+```
+/var/lib/rancher  /var/lib/rancher  none  bind,exec,nosuid,nodev  0 0
+```
+
+Then mount it and check again:
+
+```bash
+sudo systemctl daemon-reload
+sudo mount /var/lib/rancher
+findmnt -T /var/lib/rancher -o TARGET,OPTIONS   # TARGET is now /var/lib/rancher, without noexec
+```
+
+At boot, systemd mounts it after `/var` and before K3s starts. A dedicated filesystem mounted at
+`/var/lib/rancher` without `noexec` works too, and also keeps the images from filling `/var`.
 
 **Firewall.** K3s recommends disabling firewalld. If your security baseline requires it, open
 HTTPS for PlexTrac and trust the K3s pod and service networks (rules from the
@@ -998,6 +1028,15 @@ Follow it with `sudo journalctl -u k3s -f`.
 
 The server has no default route. See **Default route** in step 2.2. K3s waits up to 60 seconds
 for one before it exits with `no default routes found`, so the error can take a minute to appear.
+
+### K3s fails to start with `k3s-server` not found
+
+`sudo journalctl -u k3s` shows `exec: "k3s-server": executable file not found in $PATH`.
+`/var/lib/rancher` is on a filesystem mounted with `noexec`: K3s unpacked its binaries but is not
+allowed to run them, and reports that as "not found" even though the file exists. Confirm with
+`findmnt -T /var/lib/rancher -o TARGET,OPTIONS`, lift `noexec` as in **Mount options** in step
+2.2, then run `sudo systemctl restart k3s`. The image archives from step 2.3 stay in place, and
+K3s imports them when it starts.
 
 ### Only one plextracapi pod can read uploads
 
