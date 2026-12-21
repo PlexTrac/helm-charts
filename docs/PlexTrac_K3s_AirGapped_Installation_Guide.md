@@ -199,7 +199,7 @@ builds the proxy's image name when it creates the proxy, from the registry (`hub
 its values, so the commands read those two from the render. The `grep -c` confirms that istiod's
 own Deployment uses the same registry and tag. The `base` chart has no images.
 
-With the values above and the chart 2.30.0 defaults, the list is:
+With the values above and the chart 2.31.0 defaults, the list is:
 
 ```
 docker.cke-cs.com/cs:latest

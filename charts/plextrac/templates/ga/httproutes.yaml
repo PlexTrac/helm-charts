@@ -101,7 +101,7 @@ spec:
 ---
 # minio (minio-ingress)
 # Presigned upload URLs are signed for host minio:9000 and then rewritten to the public origin,
-# so MinIO must see Host: minio:9000, like upstream-vhost on the Ingress. Istio turns a Host
+# so the object store must see Host: minio:9000, like upstream-vhost on the Ingress. Istio turns a Host
 # header set into a host rewrite.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
