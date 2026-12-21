@@ -210,7 +210,7 @@ images:
     tag: latest
   objectstore:
     repository: plextrac/plextrac-objectstore
-    tag: "4.56"
+    tag: "4.59"
   synqly:
     repository: plextrac/plextrac-synqly-embedded
     tag: latest

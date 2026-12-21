@@ -185,7 +185,7 @@ With the values above and the chart 2.30.0 defaults, the list is:
 
 ```
 docker.cke-cs.com/cs:latest
-plextrac/plextrac-objectstore:4.56
+plextrac/plextrac-objectstore:4.59
 plextrac/plextracapi:stable
 plextrac/plextracdb:7.2.0
 plextrac/plextracnginx:stable
