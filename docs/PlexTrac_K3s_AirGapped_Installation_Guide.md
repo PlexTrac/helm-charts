@@ -57,8 +57,9 @@ install Istio in step 2.6.
 - x86_64 Linux with Docker or Podman, `git`, `curl`, `sha256sum`, and Helm 3.10 or newer
   ([Install Helm](user-guide.md#install-helm)). Use an x86_64 machine: on arm64 (for example
   Apple Silicon), saving the images can fail or export images that do not run on the server.
-- Outbound access to `github.com`, `get.k3s.io`, `get.helm.sh`, `blob.istio.io` (Istio's Helm
-  charts), Docker Hub, and `docker.cke-cs.com`.
+- Outbound access to `github.com`, `get.k3s.io`, `rpm.rancher.io` (the key that signs the
+  SELinux RPM), `get.helm.sh`, `blob.istio.io` (Istio's Helm charts), Docker Hub, and
+  `docker.cke-cs.com`.
 - The registry logins PlexTrac provided: the PlexTrac image registry and CKEditor
   (`docker.cke-cs.com`). These are the same credentials a connected install puts in
   `.env.local`.
@@ -105,6 +106,7 @@ grep -E ' (k3s|k3s-airgap-images-amd64\.tar\.zst)$' sha256sum-amd64.txt | sha256
 curl -sfL https://get.k3s.io -o k3s-install.sh
 
 curl -fLO "https://github.com/k3s-io/k3s-selinux/releases/download/${K3S_SELINUX_RELEASE}/${K3S_SELINUX_RPM}"
+curl -fLo rancher-public.key https://rpm.rancher.io/public.key
 
 curl -fLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
 curl -fLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
@@ -112,6 +114,11 @@ sha256sum -c "helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
 ```
 
 Both `sha256sum -c` commands must report `OK` for every file.
+
+`rancher-public.key` is the key Rancher signs the SELinux RPM with, the same key the K3s install
+script trusts for its RPM repositories. The server needs it to install the RPM in step 2.2. To
+check it here, run `gpg --show-keys --with-fingerprint rancher-public.key`: the fingerprint must
+be `C8CF F216 4551 26E9 B9C9  18BE 925E A29A E257 814A`.
 
 ### 1.3 Get the charts
 
@@ -312,7 +319,7 @@ the Podman commands, including `-m`.
 tar -czf helm-charts.tar.gz helm-charts
 
 sha256sum \
-  k3s k3s-airgap-images-amd64.tar.zst k3s-install.sh "${K3S_SELINUX_RPM}" \
+  k3s k3s-airgap-images-amd64.tar.zst k3s-install.sh "${K3S_SELINUX_RPM}" rancher-public.key \
   "helm-${HELM_VERSION}-linux-amd64.tar.gz" \
   "base-${ISTIO_VERSION}.tgz" "istiod-${ISTIO_VERSION}.tgz" istio-images.tar.gz \
   helm-charts.tar.gz my-values.yaml images-plextrac.txt images-istio.txt \
@@ -357,12 +364,21 @@ files so that K3s can run on an enforcing host:
 ```bash
 getenforce
 rpm -q container-selinux selinux-policy-base policycoreutils
+sudo rpm --import ./rancher-public.key
+rpm -K ./k3s-selinux-*.el9.noarch.rpm
 sudo dnf install -y --disablerepo='*' ./k3s-selinux-*.el9.noarch.rpm
 ```
 
 If `rpm -q` reports a package as not installed, install it from your internal RHEL repository or
 install media first (for example `sudo dnf install -y container-selinux`). If `getenforce`
-prints `Disabled`, you can skip the RPM.
+prints `Disabled`, you can skip the key and the RPM.
+
+`rpm -K` must print `digests signatures OK`. Without the imported key it prints
+`SIGNATURES NOT OK`, and on hosts that check local packages (`localpkg_gpgcheck=1` in
+`/etc/dnf/dnf.conf`, which the DISA STIG for RHEL 9 requires as rule RHEL-09-214020) `dnf` stops
+with `GPG check FAILED`. Do not get past that with `--nogpgcheck`: `SHA256SUMS` only shows that
+the files did not change in transit, and the signature is the only check that the policy came
+from Rancher.
 
 Leave K3s's own SELinux option (`--selinux`, or `selinux: true` in its configuration) off, as in
 a default K3s install. When it is on, every pod gets its own SELinux label, and each pod relabels
