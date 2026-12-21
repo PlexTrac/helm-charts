@@ -92,10 +92,6 @@ secrets:
         - INTERNAL_API_KEY_SHARED
         - JWT_KEY
         - MFA_KEY
-        - MINIO_LOCAL_PASSWORD
-        - MINIO_LOCAL_USER
-        - MINIO_ROOT_PASSWORD
-        - MINIO_ROOT_USER
         - PG_CKEDITOR_ADMIN_PASSWORD
         - PG_CKEDITOR_ADMIN_USER
         - PG_CKEDITOR_DB
@@ -157,8 +153,6 @@ secrets:
           PG_CKEDITOR_ADMIN_USER: ckeditor_admin
           PG_CKEDITOR_RO_USER: ckeditor_ro
           PG_CKEDITOR_RW_USER: ckeditor_rw
-          MINIO_ROOT_USER: admin
-          MINIO_LOCAL_USER: localadmin
           ADMIN_EMAIL: ""   # Optional: admin notification email
         data: {}
       shared:
