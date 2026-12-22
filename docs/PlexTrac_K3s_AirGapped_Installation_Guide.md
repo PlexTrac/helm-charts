@@ -57,8 +57,9 @@ install Istio in step 2.6.
 - x86_64 Linux with Docker or Podman, `git`, `curl`, `sha256sum`, and Helm 3.10 or newer
   ([Install Helm](user-guide.md#install-helm)). Use an x86_64 machine: on arm64 (for example
   Apple Silicon), saving the images can fail or export images that do not run on the server.
-- Outbound access to `github.com`, `get.k3s.io`, `get.helm.sh`, `blob.istio.io` (Istio's Helm
-  charts), Docker Hub, and `docker.cke-cs.com`.
+- Outbound access to `github.com`, `get.k3s.io`, `rpm.rancher.io` (the key that signs the
+  SELinux RPM), `get.helm.sh`, `blob.istio.io` (Istio's Helm charts), Docker Hub, and
+  `docker.cke-cs.com`.
 - The registry logins PlexTrac provided: the PlexTrac image registry and CKEditor
   (`docker.cke-cs.com`). These are the same credentials a connected install puts in
   `.env.local`.
@@ -70,6 +71,8 @@ install Istio in step 2.6.
 - At least 4 vCPU, 16 GiB RAM, and 100 GiB disk (see
   [user guide Step 1.1](user-guide.md#step-11--provision-a-kubernetes-cluster)), plus room under
   `/var/lib/rancher` for the image archives and the unpacked images.
+- `/var/lib/rancher` on a filesystem mounted without `noexec`, because K3s runs its own binaries
+  from there. If your baseline mounts `/var` with `noexec`, see **Mount options** in step 2.2.
 - `container-selinux`, `selinux-policy-base`, and `policycoreutils` installed, or available from
   your internal RHEL repository or install media.
 - A hostname in your internal DNS that you can point at the server, and a TLS certificate and
@@ -105,6 +108,7 @@ grep -E ' (k3s|k3s-airgap-images-amd64\.tar\.zst)$' sha256sum-amd64.txt | sha256
 curl -sfL https://get.k3s.io -o k3s-install.sh
 
 curl -fLO "https://github.com/k3s-io/k3s-selinux/releases/download/${K3S_SELINUX_RELEASE}/${K3S_SELINUX_RPM}"
+curl -fLo rancher-public.key https://rpm.rancher.io/public.key
 
 curl -fLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
 curl -fLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
@@ -112,6 +116,11 @@ sha256sum -c "helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
 ```
 
 Both `sha256sum -c` commands must report `OK` for every file.
+
+`rancher-public.key` is the key Rancher signs the SELinux RPM with, the same key the K3s install
+script trusts for its RPM repositories. The server needs it to install the RPM in step 2.2. To
+check it here, run `gpg --show-keys --with-fingerprint rancher-public.key`: the fingerprint must
+be `C8CF F216 4551 26E9 B9C9  18BE 925E A29A E257 814A`.
 
 ### 1.3 Get the charts
 
@@ -312,7 +321,7 @@ the Podman commands, including `-m`.
 tar -czf helm-charts.tar.gz helm-charts
 
 sha256sum \
-  k3s k3s-airgap-images-amd64.tar.zst k3s-install.sh "${K3S_SELINUX_RPM}" \
+  k3s k3s-airgap-images-amd64.tar.zst k3s-install.sh "${K3S_SELINUX_RPM}" rancher-public.key \
   "helm-${HELM_VERSION}-linux-amd64.tar.gz" \
   "base-${ISTIO_VERSION}.tgz" "istiod-${ISTIO_VERSION}.tgz" istio-images.tar.gz \
   helm-charts.tar.gz my-values.yaml images-plextrac.txt images-istio.txt \
@@ -357,12 +366,21 @@ files so that K3s can run on an enforcing host:
 ```bash
 getenforce
 rpm -q container-selinux selinux-policy-base policycoreutils
+sudo rpm --import ./rancher-public.key
+rpm -K ./k3s-selinux-*.el9.noarch.rpm
 sudo dnf install -y --disablerepo='*' ./k3s-selinux-*.el9.noarch.rpm
 ```
 
 If `rpm -q` reports a package as not installed, install it from your internal RHEL repository or
 install media first (for example `sudo dnf install -y container-selinux`). If `getenforce`
-prints `Disabled`, you can skip the RPM.
+prints `Disabled`, you can skip the key and the RPM.
+
+`rpm -K` must print `digests signatures OK`. Without the imported key it prints
+`SIGNATURES NOT OK`, and on hosts that check local packages (`localpkg_gpgcheck=1` in
+`/etc/dnf/dnf.conf`, which the DISA STIG for RHEL 9 requires as rule RHEL-09-214020) `dnf` stops
+with `GPG check FAILED`. Do not get past that with `--nogpgcheck`: `SHA256SUMS` only shows that
+the files did not change in transit, and the signature is the only check that the policy came
+from Rancher.
 
 Leave K3s's own SELinux option (`--selinux`, or `selinux: true` in its configuration) off, as in
 a default K3s install. When it is on, every pod gets its own SELinux label, and each pod relabels
@@ -374,6 +392,34 @@ that containerd SELinux support is disabled; that is expected.
 > The docker-compose air-gapped procedure ran `setenforce 0`. K3s does not need that. If your
 > site runs permissive anyway, also set `SELINUX=permissive` in `/etc/selinux/config`:
 > `setenforce 0` on its own does not survive a reboot.
+
+**Mount options.** K3s unpacks its binaries (K3s itself, containerd, runc, and the CNI plugins)
+into `/var/lib/rancher/k3s/data` and runs them from there, so `/var/lib/rancher` must not be on
+a filesystem mounted with `noexec`:
+
+```bash
+sudo mkdir -p /var/lib/rancher
+findmnt -T /var/lib/rancher -o TARGET,OPTIONS
+```
+
+If `OPTIONS` includes `noexec`, for example because your baseline mounts all of `/var` that way,
+lift it for `/var/lib/rancher` alone with a bind mount. Check with whoever owns your baseline
+first. Add this line to `/etc/fstab`, keeping `nosuid` and `nodev` only if `findmnt` listed them:
+
+```
+/var/lib/rancher  /var/lib/rancher  none  bind,exec,nosuid,nodev  0 0
+```
+
+Then mount it and check again:
+
+```bash
+sudo systemctl daemon-reload
+sudo mount /var/lib/rancher
+findmnt -T /var/lib/rancher -o TARGET,OPTIONS   # TARGET is now /var/lib/rancher, without noexec
+```
+
+At boot, systemd mounts it after `/var` and before K3s starts. A dedicated filesystem mounted at
+`/var/lib/rancher` without `noexec` works too, and also keeps the images from filling `/var`.
 
 **Firewall.** K3s recommends disabling firewalld. If your security baseline requires it, open
 HTTPS for PlexTrac and trust the K3s pod and service networks (rules from the
@@ -443,13 +489,15 @@ On first start K3s imports all three archives before it reports ready, so the in
 several minutes. To follow it, run `sudo journalctl -u k3s -f` in a second terminal; K3s logs
 `Imported N images from ...` for each archive.
 
-Confirm the node is Ready and every bundled image is on it:
+Confirm the node is Ready and every bundled image is on it. This guide runs `k3s` under `sudo`
+by its full path: RHEL's sudo replaces `PATH` with `secure_path` from `/etc/sudoers`, which
+leaves out `/usr/local/bin`, so a plain `sudo k3s` fails with `command not found`.
 
 ```bash
-sudo k3s kubectl get nodes
+sudo /usr/local/bin/k3s kubectl get nodes
 
 cat images-plextrac.txt images-istio.txt | while read -r image; do
-  if sudo k3s crictl inspecti "$image" >/dev/null 2>&1 </dev/null; then
+  if sudo /usr/local/bin/k3s crictl inspecti "$image" >/dev/null 2>&1 </dev/null; then
     echo "ok       $image"
   else
     echo "MISSING  $image"
@@ -916,7 +964,7 @@ policy and image it uses, and whether that image is on the node. For istiod, use
 ```bash
 kubectl -n plextrac describe pod <pod> | grep -A10 Events
 kubectl -n plextrac get pod <pod> -o jsonpath='{range .spec.initContainers[*]}{.image}{"\t"}{.imagePullPolicy}{"\n"}{end}{range .spec.containers[*]}{.image}{"\t"}{.imagePullPolicy}{"\n"}{end}'
-sudo k3s crictl inspecti <image>   # from your admin account
+sudo /usr/local/bin/k3s crictl inspecti <image>   # from your admin account
 ```
 
 - **The policy is `Always`:** the chart is older than 2.29.0, or `global.image.pullPolicy` is not
@@ -965,7 +1013,7 @@ If step 2.4 prints `MISSING` for most images, or pods crash right after the inst
 image IDs on the node:
 
 ```bash
-sudo k3s crictl images   # from your admin account
+sudo /usr/local/bin/k3s crictl images   # from your admin account
 ```
 
 When several PlexTrac images share one `IMAGE ID`, the archive was saved without `-m` and holds a
@@ -983,6 +1031,15 @@ Follow it with `sudo journalctl -u k3s -f`.
 The server has no default route. See **Default route** in step 2.2. K3s waits up to 60 seconds
 for one before it exits with `no default routes found`, so the error can take a minute to appear.
 
+### K3s fails to start with `k3s-server` not found
+
+`sudo journalctl -u k3s` shows `exec: "k3s-server": executable file not found in $PATH`.
+`/var/lib/rancher` is on a filesystem mounted with `noexec`: K3s unpacked its binaries but is not
+allowed to run them, and reports that as "not found" even though the file exists. Confirm with
+`findmnt -T /var/lib/rancher -o TARGET,OPTIONS`, lift `noexec` as in **Mount options** in step
+2.2, then run `sudo systemctl restart k3s`. The image archives from step 2.3 stay in place, and
+K3s imports them when it starts.
+
 ### Only one plextracapi pod can read uploads
 
 The other pods get `Permission denied` under `/usr/src/plextrac-api/uploads`, often after a
@@ -994,7 +1051,7 @@ account, turn the option off, reset the labels on the volumes, and restart the P
 sudo sed -i 's/^selinux: true.*/selinux: false/' /etc/rancher/k3s/config.yaml
 sudo systemctl restart k3s
 sudo restorecon -RF /var/lib/rancher/k3s/storage
-sudo k3s kubectl -n plextrac rollout restart deployment
+sudo /usr/local/bin/k3s kubectl -n plextrac rollout restart deployment
 ```
 
 `restorecon` needs `-F` here: without it, the per-pod categories stay on the files. If you added
