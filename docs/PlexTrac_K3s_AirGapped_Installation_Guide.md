@@ -208,12 +208,11 @@ builds the proxy's image name when it creates the proxy, from the registry (`hub
 its values, so the commands read those two from the render. The `grep -c` confirms that istiod's
 own Deployment uses the same registry and tag. The `base` chart has no images.
 
-With the values above and the chart 2.30.0 defaults, the list is:
+With the values above and the chart 2.31.0 defaults, the list is:
 
 ```
 docker.cke-cs.com/cs:latest
-plextrac/minio:latest
-plextrac/plextrac-minio-bootstrap:stable
+plextrac/plextrac-objectstore:4.59
 plextrac/plextracapi:stable
 plextrac/plextracdb:7.2.0
 plextrac/plextracnginx:stable
@@ -723,13 +722,13 @@ kubectl -n plextrac rollout status deployment/plextracapi --timeout 15m
 `--wait-for-jobs` holds until the `migrations-and-etl` Job, which already runs the new image,
 has migrated the database. The restart is what moves the running pods to the new images: when a
 tag is reused, the pod spec does not change, so Helm does not roll the pods by itself. The
-restart includes Postgres and MinIO, so API and CKEditor pods may restart once while Postgres
-comes back.
+restart includes Postgres and the object store, so API and CKEditor pods may restart once while
+Postgres comes back.
 
 > Do not run `crictl rmi --prune` on an air-gapped node. It deletes every image that no running
-> container uses, including images that only Jobs use (`bootstrap-minio`, and the K3s Job that
-> installs the Gateway API CRDs). The node cannot pull them back; they return only when K3s
-> restarts and re-imports its archives.
+> container uses, including images that only Jobs use (the K3s Job that installs the Gateway
+> API CRDs). The node cannot pull them back; they return only when K3s restarts and
+> re-imports its archives.
 
 ---
 

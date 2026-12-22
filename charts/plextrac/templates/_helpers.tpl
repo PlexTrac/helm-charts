@@ -80,7 +80,7 @@ HTTPRoute filters for what ingress-nginx did implicitly:
   - Strict-Transport-Security: ingress-nginx adds it to responses on TLS hosts. Browsers ignore it
     on plain-HTTP responses, so the same rule can serve both listeners.
   - Server: ingress-nginx drops the backend's Server header; Envoy passes it through
-    ("Server: nginx" from plextracnginx, "Server: MinIO" on uploads).
+    ("Server: nginx" from plextracnginx, "Server: SeaweedFS <version>" on uploads).
 Call as {{ include "plextrac.gatewayEdgeFilters" (dict "hsts" true) | nindent 8 }}.
 */}}
 {{- define "plextrac.gatewayEdgeFilters" -}}
