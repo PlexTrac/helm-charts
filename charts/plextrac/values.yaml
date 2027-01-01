@@ -209,8 +209,9 @@ secrets:
 # Tags are pinned to releases, and each chart release moves them together. Don't use a moving
 # tag such as `stable` or `latest`: a pod that restarts pulls whatever the tag points to at that
 # moment, such as an API release whose database migrations have not run (the migrations-and-etl
-# Job runs only on `helm upgrade`). A tag in your own values file also overrides the pin on every
-# later chart upgrade, so set one only to run a different release on purpose.
+# Job runs only on `helm upgrade`). The exceptions noted below publish no release tags and rarely
+# change. A tag in your own values file also overrides the pin on every later chart upgrade, so
+# set one only to run a different release on purpose.
 images:
   backend:
     repository: plextrac/plextracapi
@@ -244,16 +245,16 @@ images:
     tag: latest
   minioBootstrap:
     repository: plextrac/plextrac-minio-bootstrap
-    # No release tags yet: this is the build that `stable` pointed to (same digest) when pinned.
-    tag: main-a8fdf27
+    # No release tags (only stable and build tags), and stable rarely changes.
+    tag: stable
   synqly:
     repository: plextrac/plextrac-synqly-embedded
     # No release tags yet (only latest), so this one can't be pinned.
     tag: latest
   keycloak:
     repository: plextrac/plextrac-keycloak
-    # No release tags yet: this is the build that `stable` pointed to (same digest) when pinned.
-    tag: main-f497922
+    # No release tags (only stable and build tags), and stable rarely changes.
+    tag: stable
   # Image for the one-shot keycloak realm-setup Job (runs `keycloak:onprem:migrate`). Defaults to the
   # backend image (which already contains the CLI) when left unset. Override only if you publish a
   # dedicated lean build. Inherits global.image.registry unless registry is set.

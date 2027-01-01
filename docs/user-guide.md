@@ -755,7 +755,7 @@ Each component image renders as `<registry>/<repository>:<tag>`. The `<registry>
 
 ### Image versions
 
-Each chart release pins every image to a release version (`images.<component>.tag` in the chart's `values.yaml`), and a chart upgrade moves the pins together, so a pod that restarts between upgrades gets the same version again. A moving tag such as `stable` would let a restarted API pod start a newer release before `helm upgrade` has run that release's database migrations. Two images have no release tags yet and still use `latest`: `plextrac/minio` and `plextrac/plextrac-synqly-embedded`.
+Each chart release pins every image to a release version (`images.<component>.tag` in the chart's `values.yaml`), and a chart upgrade moves the pins together, so a pod that restarts between upgrades gets the same version again. A moving tag such as `stable` would let a restarted API pod start a newer release before `helm upgrade` has run that release's database migrations. Four images publish no release tags and rarely change, so they keep a moving tag: `plextrac/minio` and `plextrac/plextrac-synqly-embedded` use `latest`, and `plextrac/plextrac-keycloak` and `plextrac/plextrac-minio-bootstrap` use `stable`.
 
 Leave tags out of your values file. To run a different release on purpose, for example a step on an upgrade path PlexTrac gave you, set both application tags:
 
@@ -807,7 +807,7 @@ global:
     pullPolicy: IfNotPresent   # "" (default: per-container behavior above) | Always | IfNotPresent | Never
 ```
 
-Set `IfNotPresent` when the images are pre-loaded onto the node and no registry is reachable, as in the [air-gapped installation guide](PlexTrac_K3s_AirGapped_Installation_Guide.md). With `IfNotPresent` the kubelet never pulls a tag the node already has, so load each chart release's images before you upgrade to it. The two images that still use `latest` (MinIO and Synqly) keep running the copy already on the node until you load a new one and restart their pods.
+Set `IfNotPresent` when the images are pre-loaded onto the node and no registry is reachable, as in the [air-gapped installation guide](PlexTrac_K3s_AirGapped_Installation_Guide.md). With `IfNotPresent` the kubelet never pulls a tag the node already has, so load each chart release's images before you upgrade to it. The images that keep a moving tag (see [Image versions](#image-versions)) run the copy already on the node until you load a new one and restart their pods.
 
 ### Using a private registry (imagePullSecrets)
 

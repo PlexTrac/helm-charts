@@ -213,7 +213,7 @@ With the values above and the chart 2.31.0 defaults, the list is:
 ```
 docker.cke-cs.com/cs:5.8.0
 plextrac/minio:latest
-plextrac/plextrac-minio-bootstrap:main-a8fdf27
+plextrac/plextrac-minio-bootstrap:stable
 plextrac/plextracapi:3.6.3
 plextrac/plextracdb:7.2.0
 plextrac/plextracnginx:3.6.2
@@ -223,8 +223,9 @@ docker.io/istio/pilot:1.31.4
 docker.io/istio/proxyv2:1.31.4
 ```
 
-Each chart release pins these versions, so a newer chart lists newer tags. `plextrac/minio` has
-no release tags yet, so it still uses `latest` (as does Synqly, if you enable it).
+Each chart release pins these versions, so a newer chart lists newer tags. `plextrac/minio`
+(`latest`) and `plextrac/plextrac-minio-bootstrap` (`stable`) publish no release tags and keep a
+moving tag, as do Synqly and Keycloak if you enable them.
 
 Confirm that no container will try to pull:
 

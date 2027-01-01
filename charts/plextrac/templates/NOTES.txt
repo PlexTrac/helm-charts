@@ -1,12 +1,13 @@
 {{- /*
 Warn when a values file replaces a pinned image tag with a moving one. Values files copied from
 an example before chart 2.31.0 carry an images: block with stable and latest tags, which override
-the pins on every upgrade. minio and synqly publish no release tags yet, so the chart itself still
-uses latest for them. Renders nothing otherwise, so Helm prints no NOTES section.
+the pins on every upgrade. minio, synqly, keycloak and minioBootstrap publish no release tags, so
+the chart itself keeps latest or stable for them. Renders nothing otherwise, so Helm prints no
+NOTES section.
 */ -}}
 {{- $moving := list -}}
 {{- range $name, $img := .Values.images -}}
-{{- if and (kindIs "map" $img) (not (has $name (list "minio" "synqly"))) -}}
+{{- if and (kindIs "map" $img) (not (has $name (list "minio" "synqly" "keycloak" "minioBootstrap"))) -}}
 {{- if has (toString $img.tag) (list "stable" "latest") -}}
 {{- $moving = append $moving (printf "images.%s.tag: %s" $name (toString $img.tag)) -}}
 {{- end -}}
