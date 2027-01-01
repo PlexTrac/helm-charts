@@ -205,52 +205,65 @@ secrets:
 # Each component's image renders as "<registry>/<repository>:<tag>", where <registry>
 # is images.<component>.registry if set, else global.image.registry, else omitted.
 # Components below without a `registry:` inherit global.image.registry.
+#
+# Tags are pinned to releases, and each chart release moves them together. Don't use a moving
+# tag such as `stable` or `latest`: a pod that restarts pulls whatever the tag points to at that
+# moment, such as an API release whose database migrations have not run (the migrations-and-etl
+# Job runs only on `helm upgrade`). The exceptions noted below publish no release tags and rarely
+# change. A tag in your own values file also overrides the pin on every later chart upgrade, so
+# set one only to run a different release on purpose.
 images:
   backend:
     repository: plextrac/plextracapi
-    tag: stable
+    tag: 3.6.3
   nginx:
     repository: plextrac/plextracnginx
-    tag: stable
+    tag: 3.6.2
   ckeditor:
     # Pinned to CKEditor's own registry — NOT affected by global.image.registry.
     registry: docker.cke-cs.com
     repository: cs
-    tag: latest
+    # The server migrates its database to its own version when it starts, so don't lower this
+    # on an existing install.
+    tag: 5.8.0
   plextracdb:
     repository: plextrac/plextracdb
     # 7.x required: backup/restore uses cbbackupmgr, which is absent from 6.5 Community Edition.
     tag: 7.2.0
   postgres:
     repository: plextrac/plextracpostgres
-    tag: stable
+    tag: 2.18.0
   redis:
     repository: redis
     tag: 8.4.0-alpine
   redisExporter:   # only used when redis.metrics.enabled
     repository: oliver006/redis_exporter
-    tag: latest
+    tag: v1.101.1
   minio:
     repository: plextrac/minio
+    # No release tags yet (only latest and stable), so this one can't be pinned.
     tag: latest
   minioBootstrap:
     repository: plextrac/plextrac-minio-bootstrap
+    # No release tags (only stable and build tags), and stable rarely changes.
     tag: stable
   synqly:
     repository: plextrac/plextrac-synqly-embedded
+    # No release tags yet (only latest), so this one can't be pinned.
     tag: latest
   keycloak:
     repository: plextrac/plextrac-keycloak
+    # No release tags (only stable and build tags), and stable rarely changes.
     tag: stable
   # Image for the one-shot keycloak realm-setup Job (runs `keycloak:onprem:migrate`). Defaults to the
   # backend image (which already contains the CLI) when left unset. Override only if you publish a
   # dedicated lean build. Inherits global.image.registry unless registry is set.
   # keycloakSetup:
   #   repository: plextrac/plextracapi-keycloak-setup
-  #   tag: stable
+  #   tag: <version>
   mcp:
     repository: plextrac/mcp
-    tag: stable
+    tag: 1.0.8
 
 replicaCounts:
   plextracapi: 3

@@ -29,7 +29,7 @@ Split into what the PlexTrac chart itself needs and what the cluster prerequisit
 | `docker.io` | `plextrac/plextrac-keycloak` | `keycloak.enabled` | Same Docker Hub login |
 | `docker.io` | `plextrac/mcp` | `mcp.enabled` | Same Docker Hub login |
 | `docker.io` | `plextrac/plextrac-synqly-embedded` | `synqly.enabled` | Same Docker Hub login |
-| `docker.io` | `oliver006/redis_exporter:latest` | `redis.metrics.enabled` | Public |
+| `docker.io` | `oliver006/redis_exporter` | `redis.metrics.enabled` | Public |
 
 ### Cluster prerequisites
 

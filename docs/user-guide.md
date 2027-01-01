@@ -753,15 +753,21 @@ Each component image renders as `<registry>/<repository>:<tag>`. The `<registry>
 
 > **`ckeditor` is pinned to its own registry** (`images.ckeditor.registry: docker.cke-cs.com`) and uses separate pull credentials, so `global.image.registry` does **not** move it. To mirror CKEditor too, set `images.ckeditor.registry` explicitly (see below).
 
-### Pinning a specific version
+### Image versions
+
+Each chart release pins every image to a release version (`images.<component>.tag` in the chart's `values.yaml`), and a chart upgrade moves the pins together, so a pod that restarts between upgrades gets the same version again. A moving tag such as `stable` would let a restarted API pod start a newer release before `helm upgrade` has run that release's database migrations. Four images publish no release tags and rarely change, so they keep a moving tag: `plextrac/minio` and `plextrac/plextrac-synqly-embedded` use `latest`, and `plextrac/plextrac-keycloak` and `plextrac/plextrac-minio-bootstrap` use `stable`.
+
+Leave tags out of your values file. To run a different release on purpose, for example a step on an upgrade path PlexTrac gave you, set both application tags:
 
 ```yaml
 images:
   backend:
-    tag: "2.28.0"
+    tag: "<version>"   # the API release
   nginx:
-    tag: "2.28.0"
+    tag: "<version>"   # the frontend release that goes with it; the numbers can differ
 ```
+
+An override stays in force across chart upgrades: remove it once you move to a chart release that pins the version you want. `helm upgrade` prints a warning when your values set `stable` or `latest` on a pinned image.
 
 ### Re-home all images to one registry
 
@@ -773,11 +779,11 @@ global:
     registry: registry.mycompany.com
 ```
 
-This renders `registry.mycompany.com/plextrac/plextracapi:stable`, `registry.mycompany.com/redis:8.4.0-alpine`, and so on, while `ckeditor` stays on `docker.cke-cs.com/cs`.
+This renders `registry.mycompany.com/plextrac/plextracapi:<tag>`, `registry.mycompany.com/redis:<tag>`, and so on, each with the tag the chart pins, while `ckeditor` stays on `docker.cke-cs.com/cs`.
 
 ### Override a single component's registry
 
-Set `images.<component>.registry` to override the global value for one component — this is also how you re-home `ckeditor`. Keep `repository` as the path **without** the host:
+Set `images.<component>.registry` to override the global value for one component — this is also how you re-home `ckeditor`. Keep `repository` as the path **without** the host, and leave `tag` out so the chart's pinned tag still applies:
 
 ```yaml
 global:
@@ -787,7 +793,6 @@ images:
   ckeditor:
     registry: registry.mycompany.com   # mirror CKEditor here too
     repository: cke-cs/cs
-    tag: latest
 ```
 
 You can also leave `global.image.registry` empty and put a full path (host included) directly in a component's `repository` — that still works for any component with no `registry` value.
@@ -802,7 +807,7 @@ global:
     pullPolicy: IfNotPresent   # "" (default: per-container behavior above) | Always | IfNotPresent | Never
 ```
 
-Set `IfNotPresent` when the images are pre-loaded onto the node and no registry is reachable, as in the [air-gapped installation guide](PlexTrac_K3s_AirGapped_Installation_Guide.md). With `IfNotPresent`, a reused tag such as `stable` is not re-pulled, so pods keep running the image already on the node until you load a new one and restart them.
+Set `IfNotPresent` when the images are pre-loaded onto the node and no registry is reachable, as in the [air-gapped installation guide](PlexTrac_K3s_AirGapped_Installation_Guide.md). With `IfNotPresent` the kubelet never pulls a tag the node already has, so load each chart release's images before you upgrade to it. The images that keep a moving tag (see [Image versions](#image-versions)) run the copy already on the node until you load a new one and restart their pods.
 
 ### Using a private registry (imagePullSecrets)
 
@@ -1037,6 +1042,8 @@ keycloak:
 
 > **Still on ingress-nginx?** Chart upgrades keep your Ingresses as they are (`global.ingress.enabled` defaults to `true`). ingress-nginx no longer gets security fixes; to move to Gateway API, follow [Migrate from ingress-nginx to Gateway API](runbooks/ingress-nginx_to_gateway-api.md).
 
+> **Values file copied from an example before chart 2.31.0?** It has an `images:` block with `tag: stable` and `tag: latest`. Those tags override the versions the chart pins, so a pod that restarts still pulls whatever `stable` points to at that moment, possibly a release whose migrations have not run. Delete the block from `my-values.yaml` before you upgrade, keeping only a `registry` or `repository` you set on purpose. `helm upgrade` prints a warning that lists any moving tags it still finds.
+
 ```bash
 helm upgrade --install plextrac ./charts/plextrac \
   -f my-values.yaml \
@@ -1044,6 +1051,7 @@ helm upgrade --install plextrac ./charts/plextrac \
 ```
 
 **What happens during upgrade:**
+- Pods move to the image versions the new chart release pins (see [Image versions](#image-versions)); between upgrades, a pod that restarts gets the same version again
 - Deployments and StatefulSets with changed specs are updated with rolling-update strategy
 - `migrations-and-etl` runs again as a fresh Job each upgrade — its name includes the release revision (e.g. `migrations-and-etl-2`), so migrations re-run before the new API pods report healthy and Helm prunes the previous revision's Job
 - `bootstrap-minio` (a post-install hook) is deleted and recreated each release (required because `Job.spec.template` is immutable)

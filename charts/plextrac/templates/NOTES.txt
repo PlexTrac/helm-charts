@@ -1,0 +1,26 @@
+{{- /*
+Warn when a values file replaces a pinned image tag with a moving one. Values files copied from
+an example before chart 2.31.0 carry an images: block with stable and latest tags, which override
+the pins on every upgrade. minio, synqly, keycloak and minioBootstrap publish no release tags, so
+the chart itself keeps latest or stable for them. Renders nothing otherwise, so Helm prints no
+NOTES section.
+*/ -}}
+{{- $moving := list -}}
+{{- range $name, $img := .Values.images -}}
+{{- if and (kindIs "map" $img) (not (has $name (list "minio" "synqly" "keycloak" "minioBootstrap"))) -}}
+{{- if has (toString $img.tag) (list "stable" "latest") -}}
+{{- $moving = append $moving (printf "images.%s.tag: %s" $name (toString $img.tag)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $moving -}}
+WARNING: your values set moving image tags, which override the versions this chart pins:
+{{- range $moving }}
+  {{ . }}
+{{- end }}
+
+A pod that restarts pulls whatever such a tag points to at that moment: possibly a newer release
+whose database migrations have not run (they run on helm upgrade), and replicas can end up on
+different releases. Remove these tags from your values file (usually an images: block copied from
+an example values file) and run helm upgrade again.
+{{- end -}}

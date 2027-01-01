@@ -208,20 +208,24 @@ builds the proxy's image name when it creates the proxy, from the registry (`hub
 its values, so the commands read those two from the render. The `grep -c` confirms that istiod's
 own Deployment uses the same registry and tag. The `base` chart has no images.
 
-With the values above and the chart 2.30.0 defaults, the list is:
+With the values above and the chart 2.31.0 defaults, the list is:
 
 ```
-docker.cke-cs.com/cs:latest
+docker.cke-cs.com/cs:5.8.0
 plextrac/minio:latest
 plextrac/plextrac-minio-bootstrap:stable
-plextrac/plextracapi:stable
+plextrac/plextracapi:3.6.3
 plextrac/plextracdb:7.2.0
-plextrac/plextracnginx:stable
-plextrac/plextracpostgres:stable
+plextrac/plextracnginx:3.6.2
+plextrac/plextracpostgres:2.18.0
 redis:8.4.0-alpine
 docker.io/istio/pilot:1.31.4
 docker.io/istio/proxyv2:1.31.4
 ```
+
+Each chart release pins these versions, so a newer chart lists newer tags. `plextrac/minio`
+(`latest`) and `plextrac/plextrac-minio-bootstrap` (`stable`) publish no release tags and keep a
+moving tag, as do Synqly and Keycloak if you enable them.
 
 Confirm that no container will try to pull:
 
@@ -265,7 +269,7 @@ The Podman commands differ from the Docker ones in three ways:
 
 - `podman login` needs the registry name. Without one, it logs in to the first search registry in
   `/etc/containers/registries.conf`, not Docker Hub.
-- Podman does not assume Docker Hub for short names such as `plextrac/plextracapi:stable` or
+- Podman does not assume Docker Hub for short names such as `plextrac/plextracapi:3.6.3` or
   `redis:8.4.0-alpine`. Depending on `short-name-mode` in `registries.conf`, the pull fails or
   tries other registries first. The `qualify` function below adds `docker.io/` (and `library/`
   for single names such as `redis`) so that every name is complete.
@@ -311,7 +315,7 @@ done
 ```
 
 Each archive must print one line per image in its list file. Podman writes full names such as
-`docker.io/plextrac/plextracapi:stable`; K3s treats them the same as the short names in the lists.
+`docker.io/plextrac/plextracapi:3.6.3`; K3s treats them the same as the short names in the lists.
 A single line holding every name means the archive contains only one image: save it again with
 the Podman commands, including `-m`.
 
@@ -660,13 +664,15 @@ password.
 
 ## Upgrading
 
-Build a new bundle for every upgrade. Tags such as `stable` and `latest` are reused across
-releases, so the server only gets new application code when you import new images.
+Build a new bundle for every upgrade. Each chart release pins newer image versions, and the node
+has no registry to pull them from, so the server only gets new application code when you import
+the new images.
 
 > PlexTrac upgrades must follow a supported path (2.x releases one minor version at a time).
-> Confirm the path with PlexTrac and repeat this procedure for each step. For a step that is not
-> the current `stable` release, set `images.backend.tag` and `images.nginx.tag` in
-> `my-values.yaml` to that release's version before you build its bundle.
+> Confirm the path with PlexTrac and repeat this procedure for each step. For a step that the
+> chart does not pin, set `images.backend.tag` and `images.nginx.tag` in `my-values.yaml` to that
+> release's versions before you build its bundle. Remove them again once you reach a chart
+> release that pins the version you want: a tag in `my-values.yaml` overrides the chart's pin.
 
 On the staging host, in `~/plextrac-airgap` with the variables from step 1.1 set:
 
@@ -721,10 +727,10 @@ kubectl -n plextrac rollout status deployment/plextracapi --timeout 15m
 ```
 
 `--wait-for-jobs` holds until the `migrations-and-etl` Job, which already runs the new image,
-has migrated the database. The restart is what moves the running pods to the new images: when a
-tag is reused, the pod spec does not change, so Helm does not roll the pods by itself. The
-restart includes Postgres and MinIO, so API and CKEditor pods may restart once while Postgres
-comes back.
+has migrated the database. Helm rolls the pods whose image tag changed. The restart moves the
+rest to the images you imported, such as MinIO: its `latest` tag is reused, so its pod spec does
+not change and Helm does not roll it by itself. The restart includes Postgres and MinIO, so API
+and CKEditor pods may restart once while Postgres comes back.
 
 > Do not run `crictl rmi --prune` on an air-gapped node. It deletes every image that no running
 > container uses, including images that only Jobs use (`bootstrap-minio`, and the K3s Job that

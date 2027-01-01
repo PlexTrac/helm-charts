@@ -6,7 +6,7 @@ Current scope is GA-only. Use the baseline `values.yaml` or `charts/plextrac/exa
 
 ## Image tags
 
-Set chart values per component image tag and promote by updating the GA profile override.
+The chart's `values.yaml` pins every component image to a release tag. Promote a release by moving those pins (and `appVersion` in `Chart.yaml`) in a new chart version. `examples/values-ga.yaml` sets no tags, so it renders the pinned versions.
 
 ## Secrets provider switching
 
