@@ -2,8 +2,12 @@
 # Istio runs only as the Gateway API implementation for PlexTrac's Gateway and HTTPRoutes: no
 # sidecars, no mesh. istiod deploys the gateway proxy (plextrac-istio) into the plextrac namespace.
 #
-#   helm upgrade --install istiod istio/istiod -n istio-system --version <version> \
+#   helm upgrade --install istiod istio/istiod -n istio-system --version 1.31.4 \
 #     -f charts/plextrac/examples/istiod-values.yaml --wait
+#
+# Always pass --version: it also pins the images, which the chart tags with its own version
+# (docker.io/istio/pilot:1.31.4 and proxyv2:1.31.4). Leave global.tag unset here, or the next
+# Istio chart upgrade would keep running the old images under the new chart.
 
 # Single-node installs. The chart default asks for 500m CPU / 2Gi and an autoscaler.
 autoscaleEnabled: false

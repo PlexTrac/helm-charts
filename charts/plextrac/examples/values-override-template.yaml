@@ -105,27 +105,22 @@
 #       application: []
 #       shared: []
 
-# Optional per-component image overrides (tag pinning, custom repo, or per-component registry).
+# Optional per-component image overrides (custom repo, per-component registry, or another release).
 # Use global.image.registry above to re-home every image at once; override here only where needed.
+# The chart pins every tag and moves the pins with each chart version, so leave tags out unless you
+# need a different release: a tag set here stays in force across chart upgrades until you remove it.
+# Don't set a moving tag such as stable or latest.
 # images:
 #   backend:
-#     tag: "2.28.0"                      # pin a specific version
+#     tag: "<version>"                   # run another release than the chart's pin
+#   nginx:
+#     tag: "<version>"                   # and the frontend release that goes with it
 #   ckeditor:
 #     registry: registry.mycompany.com   # mirror CKEditor (overrides its pinned default registry)
 #     repository: cke-cs/cs
-#     tag: latest
-#   synqly:
-#     repository: plextrac/plextrac-synqly-embedded
-#     tag: latest
-#   keycloak:
-#     repository: plextrac/plextrac-keycloak
-#     tag: stable
 #   keycloakSetup:
 #     repository: registry.mycompany.com/plextrac/plextracapi-keycloak-setup   # custom on-prem realm-setup image
 #     tag: v3.1.10-keycloak.1
-#   mcp:
-#     repository: plextrac/mcp
-#     tag: stable
 
 # Optional in-cluster Synqly integration service (disabled by default).
 # Runs internal-only; PlexTrac is wired to it automatically. See docs/user-guide.md.

@@ -32,32 +32,10 @@ secrets:
       targetSecretName: internal-tls
       remoteKey: internal-tls
 
-images:
-  backend:
-    repository: plextrac/plextracapi
-    tag: 2.27.4
-  nginx:
-    repository: plextrac/plextracnginx
-    tag: 2.27.4
-  ckeditor:
-    registry: docker.cke-cs.com
-    repository: cs
-    tag: 4.25.0
-  postgres:
-    repository: plextrac/plextracpostgres
-    tag: stable
-  redis:
-    repository: redis
-    tag: 8.4.0-alpine
-  redisExporter:
-    repository: oliver006/redis_exporter
-    tag: latest
-  minioBootstrap:
-    repository: plextrac/plextrac-minio-bootstrap
-    tag: stable
-  minio:
-    repository: plextrac/minio
-    tag: latest
+# Image tags come from the chart, which pins each image to a release and moves the pins with
+# every chart version. Don't add an images: block here: a tag set in this file would override
+# the pin on every later upgrade. To pull from your own registry or mirror, set
+# global.image.registry (docs/user-guide.md, "Reference: Image overrides").
 
 # Extra non-secret env vars injected into the env-config ConfigMap (see the chart's values.yaml).
 # extraEnv:

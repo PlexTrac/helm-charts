@@ -47,47 +47,10 @@ secrets:
             - objectName: "plextrac/shared-secrets"
               key: shared-secrets
 
-images:
-  backend:
-    repository: plextrac/plextracapi
-    tag: stable
-  nginx:
-    repository: plextrac/plextracnginx
-    tag: stable
-  ckeditor:
-    registry: docker.cke-cs.com
-    repository: cs
-    tag: latest
-  plextracdb:
-    repository: plextrac/plextracdb
-    tag: 7.2.0
-  postgres:
-    repository: plextrac/plextracpostgres
-    tag: stable
-  redis:
-    repository: redis
-    tag: 8.4.0-alpine
-  redisExporter:
-    repository: oliver006/redis_exporter
-    tag: latest
-  minio:
-    repository: plextrac/minio
-    tag: latest
-  minioBootstrap:
-    repository: plextrac/plextrac-minio-bootstrap
-    tag: stable
-  synqly:
-    repository: plextrac/plextrac-synqly-embedded
-    tag: latest
-  keycloak:
-    repository: plextrac/plextrac-keycloak
-    tag: stable
-  # keycloakSetup:                            # optional; defaults to the backend image (contains the CLI). Set for a lean build.
-  #   repository: plextrac/plextracapi-keycloak-setup
-  #   tag: stable
-  mcp:
-    repository: plextrac/mcp
-    tag: stable
+# Image tags come from the chart, which pins each image to a release and moves the pins with
+# every chart version. Don't add an images: block here: a tag set in this file would override
+# the pin on every later upgrade. To pull from your own registry or mirror, set
+# global.image.registry (docs/user-guide.md, "Reference: Image overrides").
 
 replicaCounts:
   plextracapi: 3
